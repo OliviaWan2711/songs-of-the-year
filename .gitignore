@@ -1,0 +1,22 @@
+# 个人数据：工具运行时在这个文件夹里生成的备份和音频，不要提交
+年度歌单-项目自动备份*.json
+年度歌单-历史备份/
+年度歌单-音频/
+songs-of-the-year-project.json
+
+# 导出的成品
+*.mp4
+*.wav
+*.mp3
+*.m4a
+*.flac
+timeline.json
+mapping.json
+
+# 系统和编辑器
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.vscode/
+.idea/
