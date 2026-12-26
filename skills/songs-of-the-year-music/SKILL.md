@@ -1,67 +1,60 @@
 ---
 name: songs-of-the-year-music
-description: Add the user's own music to a silent vertical video exported by the Songs of the Year tool (年度歌单视频), following its timeline.json. Use when the user has a songs-of-the-year*.mp4 plus timeline.json and audio files and wants the songs mixed in, or asks to adjust a transition, offset or volume in such a video.
+description: Add the user's own music to a silent vertical video exported by the Songs of the Year tool (年度歌单视频), following its timeline.json; also adjust offsets, volumes and transitions in such a video. Use for requests like 给年度歌单视频配乐、按 timeline.json 配音乐、调整衔接/偏移/音量, or when a folder has songs-of-the-year*.mp4, timeline.json and audio files.
 ---
 
 # Songs of the Year · 配乐 skill
 
-The Songs of the Year tool (https://github.com/OliviaWan2711/songs-of-the-year) exports a **silent** 1080×1920 video and a `timeline.json`. This skill mixes the user's own audio files into that video, exactly following the timeline, with the same rules as the tool's in-browser mixer.
+The Songs of the Year tool (https://github.com/OliviaWan2711/songs-of-the-year) exports a **silent** 1080×1920 video and a `timeline.json`. This skill mixes the user's own audio files into that video, following the timeline, with the same rules as the tool's in-browser mixer.
 
-Reply to the user in their language (usually Chinese).
+Reply to the user in their language (usually Chinese). Keep questions few: collect what you need in one table and let the user answer in one message.
 
-## What the user provides
+## Files and paths
 
-In one folder:
-- the silent video, e.g. `songs-of-the-year-2026.mp4`
-- `timeline.json`
-- one audio file per song (mp3, m4a, flac, wav, ogg …)
-
-Never download music from the internet. Only use files the user supplies. Files from music apps in encrypted formats (`.ncm`, `.qmc*`, `.mflac`, `.kgm`, `.kwm` …) cannot be read; ask the user for an unencrypted file instead. Do not offer ways to decrypt them.
-
-## Requirements
-
-- `python3` (3.8+) and `ffmpeg` / `ffprobe` on PATH. If ffmpeg is missing, offer to install it (macOS: `brew install ffmpeg`; Windows: `winget install ffmpeg`; Linux: the package manager).
-- The script `scripts/mix_audio.py` next to this file. If you only have this SKILL.md, download the script from
+- **Work in the user's folder** (the one with the video, `timeline.json` and audio files). Run every command there.
+- **The script lives next to this SKILL.md**: `scripts/mix_audio.py`. Resolve its absolute path from the directory of this SKILL.md and call it by that path, e.g. `python3 "/abs/path/to/songs-of-the-year-music/scripts/mix_audio.py" check`. Do not copy it into the user's folder.
+- If you only have this SKILL.md, download the script from
   https://raw.githubusercontent.com/OliviaWan2711/songs-of-the-year/main/skills/songs-of-the-year-music/scripts/mix_audio.py
+  into a temporary location and run it from there.
+
+Never download music. Only use files the user supplies. Encrypted music-app downloads (`.ncm`, `.qmc*`, `.mflac`, `.kgm`, `.kwm` …) can't be read: ask for an unencrypted file, and don't offer ways to decrypt them. Never overwrite the user's silent video or an output they have already approved.
 
 ## Workflow
 
-1. **Read the timeline.** Open `timeline.json` and list the songs in play order (rank #N down to #1) with title, artist and clip times, so the user can see what will be mixed.
+0. **Environment.** `mix_audio.py doctor`. It finds ffmpeg/ffprobe on PATH and in common install folders (Homebrew, `~/.local/bin`, `C:\ffmpeg\bin` …). Only if ffmpeg is truly missing, offer to install it (macOS `brew install ffmpeg`, Windows `winget install ffmpeg`). ffprobe is optional; without it the script reads durations with ffmpeg but can't read title/artist tags.
 
-2. **Match files to songs.**
-   ```
-   python3 scripts/mix_audio.py init --timeline timeline.json --audio-dir . --out mapping.json
-   ```
-   It guesses from file names, embedded title/artist tags and durations, and writes `mapping.json`. **Show the guesses and ask the user to confirm or correct every row.** Never mix with an unconfirmed guess. Edit `mapping.json` with their answers. Songs without a file stay silent; tell the user.
+1. **Existing work first.** If `mapping.json` already exists, it holds the user's confirmed choices. Read it, summarize it, and continue from it. Do **not** run `init` again (it refuses to overwrite unless `--force`, which you should only use if the user asks to start over).
 
-3. **Check versions.**
-   ```
-   python3 scripts/mix_audio.py check --timeline timeline.json --map mapping.json
-   ```
-   If a file's duration differs from `source_duration` by more than 1.5 s, it is probably a different version (live, remaster, radio edit…), so the lyrics may not line up. Tell the user; after they listen to the result they may want an `offset` for that song.
+2. **Match files to songs** (only when there is no `mapping.json`): `mix_audio.py init`. It prints, for every song, the guessed file, a confidence (高/中/低, "有歧义" when two files are almost equally likely) with its evidence (title, artist, duration difference, version words like Live/Remaster/伴奏), and alternatives. Show this as one table and ask the user to confirm or correct it in one reply, e.g. "其他都对，#8 换成 xxx.mp3". Never mix with unconfirmed guesses. Write their answers into `mapping.json` (`file` paths are relative to mapping.json; keys starting with `_` are notes and are ignored).
 
-4. **Mix.**
-   ```
-   python3 scripts/mix_audio.py mix --timeline timeline.json --map mapping.json \
-       --video songs-of-the-year-2026.mp4 --out songs-of-the-year-2026-with-music.mp4
-   ```
-   Output: the video with an AAC track (video stream copied, not re-encoded), plus `…-music.wav`, the full soundtrack aligned from 0 s. Show the user the printed report: for each song, the file used, where in the original song it starts, and its place in the video.
+3. **Check.** `mix_audio.py check --video <silent video>`. It checks the real mixing ranges, not just the clips:
+   - `✗` problems (exit code 1): missing/unreadable files, and places where the audio runs out: the intro lead-in needs audio before 0 s, a crossfade needs audio before or after the clip, or the outro needs more audio than the file has. Each line says which seconds of the video would be silent and how to fix it (shorter fade or crossfade, an offset, or a different clip in the web tool).
+   - `!` notes: a file whose duration differs from `source_duration` by >1.5 s (probably another version, lyrics may not line up), or a video whose length doesn't match the timeline.
+   Explain problems to the user and agree on a fix, or get their OK to accept the silence.
 
-5. **Adjust on request**, edit `mapping.json`, and run `mix` again:
-   - "第 3 首歌声晚了 1 秒 / the singing comes 1 s late" → that song's `offset` += 1 (positive = take audio from later in the file).
-   - "这首太大声 / too loud" → `volume_db` −3 (applied on top of loudness matching).
+4. **Mix.** `mix_audio.py mix --video <silent video> --out <name>-with-music.mp4` (add `--allow-issues` only if the user accepted the `✗` items). Outputs never overwrite: an existing name gets `-v2`, `-v3`…. You get the video with an AAC track (picture copied, not re-encoded), a full `…-music.wav` aligned from 0 s, and a `….mix.json` record of the exact settings. Show the printed report: per song, the file, where in the original it starts, and its place in the video.
+
+5. **Adjust** by editing `mapping.json`, then preview or re-mix:
+   - Quick listen to one transition: `mix_audio.py preview --at "4>3" --video <silent video>` (a small 540p clip, ±5 s around it; `--start/--end` for any range).
+   - "歌声比歌词晚了 1 秒" → that song's `offset` += 1 (positive = take audio from later in the file). "早了" → negative.
+   - "这首太大声" → `volume_db` −3 (on top of loudness matching).
    - "#4 到 #3 交叉淡化 1 秒" → `"transitions": {"4>3": {"style": "cross", "length": 1.0}}`.
-   - Global defaults: `intro_fade_in`, `outro_fade_out`, `transition` (`fade` | `cross` | `cut`, `length` in seconds, max 4).
-   - `"normalize": false` turns off loudness matching (default target −16 LUFS).
+   - Defaults: `intro_fade_in`, `outro_fade_out`, `transition` (`fade` | `cross` | `cut`, `length` 0–4 s). `"normalize": false` turns off loudness matching.
+   Then `check` again and `mix` (a new `-vN` file appears; earlier versions stay).
 
-## Mixing rules (what the script does)
+## Mixing rules
 
-- Each song plays from `clip.from` (+ offset) in its file and fills its `duration` in the video.
-- Intro: the first song's audio starts early, so the intro carries its lead-in, fading in over `intro_fade_in`.
-- Between songs, per transition: `fade` = previous fades out before the boundary and the next fades in after it; `cross` = previous runs `length/2` past the boundary while the next starts `length/2` before it; `cut` = hard cut.
+- Each song plays from `clip.from` + `offset` in its file and fills its `duration` in the video.
+- Intro: the first song starts early so the intro carries its lead-in, fading in over `intro_fade_in`.
+- Transitions: `fade` = previous song fades out before the boundary, next fades in after it (a short dip in volume, by design); `cross` = centered on the boundary, previous runs `length/2` past it while the next starts `length/2` before it, so the picture/lyrics timing stays exact; `cut` = 30 ms fades to avoid clicks.
 - Outro: the last song (#1) keeps playing to the end of the video, fading out over `outro_fade_out`.
-- Each song's clip is measured (EBU R128) and gained toward the target loudness (±12 dB max), then a limiter prevents clipping.
+- Loudness: each clip is measured (EBU R128) and gained toward −16 LUFS (±12 dB max), then `volume_db`. All processing is 32-bit float; a limiter at −0.45 dBFS comes last, then 16-bit output.
 
-## If the script cannot be used
+## Limits to tell the user about
 
-Implement the same rules with ffmpeg directly: cut each piece with `-ss/-t`, apply `volume` and `afade`, place pieces with `adelay`, sum with `amix=normalize=0`, limit with `alimiter`, pad/trim to the video duration, then mux with `-c:v copy -c:a aac`.
+- `offset` is a fixed shift for the whole song. It can't fix a version that drifts or has an extra line in the middle (a live version, a different edit). Suggest a file of the same version as the lyrics, or a different clip.
+- The script doesn't judge whether a transition *sounds* good. Use `preview`, listen with the user, and adjust.
+
+## If the script can't be used
+
+Implement the same rules with ffmpeg: cut each piece with `-ss/-t`, apply `volume` and `afade` in float (`pcm_f32le`), place pieces with `adelay`, sum with `amix=normalize=0`, limit with `alimiter`, pad/trim to the actual video duration, then mux with `-c:v copy -c:a aac`.
