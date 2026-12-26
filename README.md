@@ -28,7 +28,9 @@
 
 ### 网页版
 
-👉 **网页版链接：即将上线**
+👉 **[songs-of-the-year.olivia-gre-study.workers.dev](https://songs-of-the-year.olivia-gre-study.workers.dev)**
+
+部署在 Cloudflare 上，国内部分网络可能打不开或比较慢；打不开时可以用本地版。
 
 ### 本地版
 

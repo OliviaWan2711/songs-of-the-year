@@ -26,7 +26,7 @@ Everything runs in the browser and exports a 1080×1920, 30 fps MP4. Your data i
 
 ### Web version
 
-👉 **Coming soon**
+👉 **[songs-of-the-year.olivia-gre-study.workers.dev](https://songs-of-the-year.olivia-gre-study.workers.dev)**
 
 ### Local version
 
