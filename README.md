@@ -64,13 +64,43 @@
 做好视频后点 **下一步：配乐**：
 
 1. **用剪映配乐**：下载无声视频，导入剪映。剪映曲库里没有的歌，用"导入本地音乐"。
-2. **交给 AI agent**：下载无声视频和 `timeline.json`，和你的音频文件放进同一个文件夹，交给 Codex、Claude Code 这类能在电脑上运行命令的 agent。
-   - 页面上有一键复制的提示词，也在 [prompts/配乐提示词.md](prompts/配乐提示词.md) 里。
-   - 支持 skill 的 agent 可以直接用 [skills/songs-of-the-year-music](skills/songs-of-the-year-music/SKILL.md)。它附带一个按时间轴混音的脚本，结果是确定的，不靠 agent 猜。
-   - agent 会先和你确认每首歌对应哪个文件；之后想调哪一处衔接、偏移或音量，直接告诉它。
+2. **交给 AI agent**：见下面的[用 AI agent 配乐](#用-ai-agent-配乐)。
 3. **在网页里配乐**：给每首歌选一个音频文件，调偏移和音量，设置片头淡入、结尾淡出，以及歌与歌之间的衔接方式（先淡出再淡入、交叉淡化、直接切）和时长，每一处都可以单独设置。然后导出带音乐的视频，同时会附一条和视频对齐的完整配乐 WAV。
 
 音频必须是 mp3、m4a、wav、flac 这类没有加密的文件。音乐 App 下载的加密格式（.ncm、.qmc、.mflac 等）读不了。
+
+### 用 AI agent 配乐
+
+适合 Codex、Claude Code 这类能在你电脑上运行命令的 agent。先在网页的配乐页下载**无声视频**和 **`timeline.json`**，和你的音频文件放进同一个文件夹，然后用 agent 打开这个文件夹。
+
+**方式一：不用安装，直接用**
+
+把网页上"复制提示词"复制的那段话发给 agent（也在 [prompts/配乐提示词.md](prompts/配乐提示词.md) 里）。agent 需要能访问 GitHub。
+
+**方式二：安装 skill，适合反复调整**
+
+把仓库里整个 `skills/songs-of-the-year-music/` 文件夹（包括里面的 `SKILL.md` 和 `scripts/`）复制到：
+
+| agent | 放到 |
+|---|---|
+| Codex | `~/.agents/skills/`（也可以放在素材文件夹里的 `.agents/skills/`） |
+| Claude Code | `~/.claude/skills/` |
+
+装好后重启 agent，在素材文件夹里说：
+
+> 用 $songs-of-the-year-music 按 timeline.json 给这个文件夹里的年度歌单视频配乐。
+
+（Codex 里输入 `$` 可以选 skill；Claude Code 会根据你的描述自动使用。）
+
+**它会怎么做**
+
+1. 检查环境：需要 Python 3.8+ 和 ffmpeg（ffprobe 最好也有，一般和 ffmpeg 一起安装）。ffmpeg 不在 PATH 里也会去常见位置找。
+2. 猜测每首歌对应哪个音频文件，列成一张表，写明把握和依据（歌名、歌手、时长差、Live/伴奏 这类版本差异）以及备选文件，让你一次确认。
+3. 检查实际要用到的音频够不够：片头前奏、交叉淡化、结尾续放需要的部分如果超出了文件，会提前告诉你哪几秒会静音、怎么改。
+4. 混音并合进视频，另外输出一条完整配乐 WAV。每次输出都另存为新文件（-v2、-v3…），不会覆盖旧版本，还会记下这次用的参数。
+5. 想调整时直接说，比如"第 3 首歌声晚了 1 秒""#4 到 #3 交叉淡化 1 秒""这首小声一点"。它可以先只输出那一处衔接的小样给你听。你确认过的对应关系和设置都保存在 `mapping.json` 里，下次接着用，不会被重置。
+
+文件对应和偏移确认之后，混音会严格按时间轴执行，和网页里配乐的规则完全一样。偏移只能整首平移：如果你的音频和歌词用的不是同一个版本（比如 Live 版中间多唱了一句），偏移救不回来，最好换成同一个版本的文件。
 
 ## 常见问题
 
@@ -93,7 +123,7 @@ index.html            工具本体（网页版和本地版是同一个文件）
 server.py             本地版服务：网易云/QQ 音乐搜索和歌词、封面代理、自动备份
 启动-Mac.command       Mac 双击启动
 启动-Windows.bat       Windows 双击启动
-skills/               给 AI agent 用的配乐 skill 和混音脚本
+skills/               给 AI agent 用的配乐 skill（SKILL.md + 混音脚本）
 prompts/              给 AI agent 用的配乐提示词
 docs/                 截图
 ```

@@ -54,7 +54,10 @@ Click **载入示例** (Load sample) in the top right to try it with a made-up p
 After the video, click **下一步：配乐** (Next: music) and choose:
 
 1. **CapCut**: download the silent video and add the songs yourself.
-2. **AI agent** (Codex, Claude Code, …): download the silent video and `timeline.json`, put them in a folder with your audio files, and give the agent the copyable prompt ([prompts/配乐提示词.md](prompts/配乐提示词.md)) or the skill [skills/songs-of-the-year-music](skills/songs-of-the-year-music/SKILL.md). The skill ships a deterministic ffmpeg mixing script that follows the timeline exactly.
+2. **AI agent** (Codex, Claude Code, …): download the silent video and `timeline.json`, put them in a folder with your audio files, and open that folder in the agent.
+   - Without installing anything: paste the copyable prompt ([prompts/配乐提示词.md](prompts/配乐提示词.md)); the agent needs GitHub access.
+   - Or install the skill: copy the whole `skills/songs-of-the-year-music/` folder to `~/.agents/skills/` (Codex) or `~/.claude/skills/` (Claude Code), restart the agent, and ask it to "use $songs-of-the-year-music to add music to this video following timeline.json".
+   - The agent checks the environment (Python 3.8+, ffmpeg; ffprobe recommended), proposes a song-to-file table with confidence and evidence for you to confirm in one reply, checks that every intro lead-in, crossfade and outro has enough audio, then mixes. Outputs are never overwritten (-v2, -v3…), and your confirmed choices are kept in `mapping.json`. Once files and offsets are confirmed, the mix follows the timeline exactly, with the same rules as the web page.
 3. **In the page**: pick an audio file per song, adjust offset and volume, set intro fade-in, outro fade-out and each transition (fade out/in, crossfade or cut, with length), then export the video with music plus an aligned WAV soundtrack.
 
 Audio must be unencrypted (mp3, m4a, wav, flac …). Encrypted downloads from music apps (.ncm, .qmc, .mflac …) can't be read.
